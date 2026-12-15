@@ -1,6 +1,4 @@
-import { defineCloudflareConfig } from '@cloudflare/vite-plugin'
-
-export default defineCloudflareConfig({
+export default {
   name: 'hakanbeylerparlak',
   main: '@tanstack/react-start/server-entry',
   compatibilityDate: '2026-12-08',
@@ -18,4 +16,4 @@ export default defineCloudflareConfig({
       bucketName: 'hakanbeylerparlak-r2',
     },
   ],
-})
+}
