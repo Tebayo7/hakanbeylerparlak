@@ -1,11 +1,8 @@
 {
   "name": "hakanbeylerparlak",
-  "main": ".cloudflare/output/v1/bundle/index.js",
+  "main": "@tanstack/react-start/server-entry",
   "compatibility_date": "2026-12-08",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": ".cloudflare/output/v1/assets"
-  },
   "observability": {
     "logs": {
       "enabled": true,
