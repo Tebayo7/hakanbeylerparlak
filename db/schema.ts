@@ -1,47 +1,34 @@
-import {
-  boolean,
-  index,
-  integer,
-  pgTable,
-  serial,
-  text,
-  timestamp,
-} from 'drizzle-orm/pg-core'
+import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core'
 
-/**
- * Every uploaded file (gallery items and the images used for site/game
- * customisation). The bytes live in Netlify Blobs, split into chunks.
- * kind: 'photo' | 'video' | 'gif' | 'asset'
- */
-export const files = pgTable('files', {
-  id: text().primaryKey(),
-  kind: text().notNull(),
-  title: text().notNull().default(''),
+export const files = sqliteTable('files', {
+  id: text('id').primaryKey(),
+  category: text('category').notNull(),
+  title: text('title').notNull(),
   fileName: text('file_name').notNull(),
-  mime: text().notNull(),
-  size: integer().notNull(),
-  chunkCount: integer('chunk_count').notNull(),
+  mime: text('mime').notNull(),
+  size: integer('size').notNull(),
   chunkSize: integer('chunk_size').notNull(),
-  hasThumb: boolean('has_thumb').notNull().default(false),
-  complete: boolean().notNull().default(false),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  chunkCount: integer('chunk_count').notNull(),
+  hasThumb: integer('has_thumb', { mode: 'boolean' }).notNull().default(false),
+  complete: integer('complete', { mode: 'boolean' }).notNull().default(false),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .$defaultFn(() => new Date()),
 })
 
-/** Simple key/value site settings (title, background, game images…). */
-export const settings = pgTable('settings', {
-  key: text().primaryKey(),
-  value: text().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .$defaultFn(() => new Date()),
 })
 
-/** Public chat room messages. Anyone can post with a nickname. */
-export const chatMessages = pgTable(
-  'chat_messages',
-  {
-    id: serial().primaryKey(),
-    name: text().notNull(),
-    body: text().notNull(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-  },
-  (t) => [index('chat_messages_created_at_idx').on(t.createdAt)],
-)
+export const chatMessages = sqliteTable('chat_messages', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  body: text('body').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
