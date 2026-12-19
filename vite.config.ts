@@ -8,8 +8,8 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
     tailwindcss(),
-    tanstackStart(),
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    tanstackStart(),
     viteReact(),
   ],
 })
