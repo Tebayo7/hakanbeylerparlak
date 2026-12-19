@@ -125,7 +125,7 @@ export async function uploadFile(
       try {
         await json(
           await fetch(`/api/upload/${start.id}?index=${i}`, {
-            method: 'PUT',
+            method: 'POST',
             body: part,
           }),
         )
@@ -138,7 +138,7 @@ export async function uploadFile(
   }
   if (opts.thumb) {
     await fetch(`/api/upload/${start.id}?thumb=1`, {
-      method: 'PUT',
+      method: 'POST',
       body: opts.thumb,
     }).catch(() => undefined)
   }
