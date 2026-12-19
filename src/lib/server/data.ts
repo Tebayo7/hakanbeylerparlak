@@ -38,8 +38,11 @@ export async function listMedia(kind: FileKind): Promise<MediaItem[]> {
       fileName: r.fileName,
       mime: r.mime,
       size: r.size,
-      hasThumb: r.hasThumb,
-      createdAt: r.createdAt.toISOString(),
+      hasThumb: Boolean(r.hasThumb),
+      createdAt:
+        r.createdAt instanceof Date
+          ? r.createdAt.toISOString()
+          : new Date(Number(r.createdAt) || Date.now()).toISOString(),
     }))
   } catch (err) {
     console.error('media list failed', err)
