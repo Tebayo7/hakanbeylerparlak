@@ -1,6 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm'
-import { db } from '../../../db/index.js'
-import { files, settings } from '../../../db/schema.js'
+import { env } from 'cloudflare:workers'
 import {
   DEFAULT_SETTINGS,
   SETTING_KEYS,
@@ -12,8 +10,10 @@ import {
 export async function readSettings(): Promise<SiteSettings> {
   const out: SiteSettings = { ...DEFAULT_SETTINGS }
   try {
-    const rows = await db.select().from(settings)
-    for (const row of rows) {
+    const res = await (env as any).DB.prepare(
+      'SELECT key, value FROM settings',
+    ).all()
+    for (const row of res.results ?? []) {
       if ((SETTING_KEYS as readonly string[]).includes(row.key)) {
         out[row.key as keyof SiteSettings] = row.value
       }
@@ -26,23 +26,20 @@ export async function readSettings(): Promise<SiteSettings> {
 
 export async function listMedia(kind: FileKind): Promise<MediaItem[]> {
   try {
-    const rows = await db
-      .select()
-      .from(files)
-      .where(and(eq(files.kind, kind), eq(files.complete, true)))
-      .orderBy(desc(files.createdAt))
-    return rows.map((r) => ({
+    const res = await (env as any).DB.prepare(
+      'SELECT id, kind, title, file_name, mime, size, has_thumb, created_at FROM files WHERE kind = ? AND complete = 1 ORDER BY created_at DESC',
+    )
+      .bind(kind)
+      .all()
+    return (res.results ?? []).map((r: any) => ({
       id: r.id,
       kind: r.kind as FileKind,
       title: r.title,
-      fileName: r.fileName,
+      fileName: r.file_name,
       mime: r.mime,
-      size: r.size,
-      hasThumb: Boolean(r.hasThumb),
-      createdAt:
-        r.createdAt instanceof Date
-          ? r.createdAt.toISOString()
-          : new Date(Number(r.createdAt) || Date.now()).toISOString(),
+      size: Number(r.size),
+      hasThumb: Boolean(r.has_thumb),
+      createdAt: new Date(Number(r.created_at) || Date.now()).toISOString(),
     }))
   } catch (err) {
     console.error('media list failed', err)
