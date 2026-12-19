@@ -1,34 +1,70 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core'
+import { createFileRoute } from '@tanstack/react-router'
+import { env } from 'cloudflare:workers'
+import { z } from 'zod'
+import { isAdminRequest, unauthorized } from '@/lib/server/auth'
+import { CHUNK_SIZE, MAX_SIZE } from '@/lib/media-config'
 
-export const files = sqliteTable('files', {
-  id: text('id').primaryKey(),
-  kind: text('kind').notNull(),
-  title: text('title').notNull(),
-  fileName: text('file_name').notNull(),
-  mime: text('mime').notNull(),
-  size: integer('size').notNull(),
-  chunkSize: integer('chunk_size').notNull(),
-  chunkCount: integer('chunk_count').notNull(),
-  hasThumb: integer('has_thumb', { mode: 'boolean' }).notNull().default(false),
-  complete: integer('complete', { mode: 'boolean' }).notNull().default(false),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' })
-    .notNull()
-    .$defaultFn(() => new Date()),
+const input = z.object({
+  kind: z.enum(['photo', 'video', 'gif', 'asset']),
+  title: z.string().trim().max(200).default(''),
+  fileName: z.string().trim().min(1).max(255),
+  mime: z.string().trim().min(1).max(100),
+  size: z.number().int().positive(),
 })
 
-export const settings = sqliteTable('settings', {
-  key: text('key').primaryKey(),
-  value: text('value').notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-    .notNull()
-    .$defaultFn(() => new Date()),
-})
+const ALLOWED: Record<string, RegExp> = {
+  photo: /^image\//,
+  gif: /^image\//,
+  video: /^video\//,
+  asset: /^image\//,
+}
 
-export const chatMessages = sqliteTable('chat_messages', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  name: text('name').notNull(),
-  body: text('body').notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' })
-    .notNull()
-    .$defaultFn(() => new Date()),
+export const Route = createFileRoute('/api/upload-start')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        if (!isAdminRequest(request)) return unauthorized()
+        let body: unknown
+        try {
+          body = await request.json()
+        } catch {
+          return Response.json({ error: 'Geçersiz istek' }, { status: 400 })
+        }
+        const parsed = input.safeParse(body)
+        if (!parsed.success)
+          return Response.json(
+            { error: 'Eksik dosya bilgisi' },
+            { status: 400 },
+          )
+        const d = parsed.data
+        if (!ALLOWED[d.kind].test(d.mime)) {
+          return Response.json(
+            { error: 'Bu bölüme bu dosya türü yüklenemez.' },
+            { status: 400 },
+          )
+        }
+        if (d.size > MAX_SIZE[d.kind]) {
+          return Response.json({ error: 'Dosya çok büyük.' }, { status: 413 })
+        }
+        const id = crypto.randomUUID()
+        const chunkCount = Math.ceil(d.size / CHUNK_SIZE)
+        await (env as any).DB.prepare(
+          'INSERT INTO files (id, kind, title, file_name, mime, size, chunk_size, chunk_count, has_thumb, complete, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)',
+        )
+          .bind(
+            id,
+            d.kind,
+            d.title,
+            d.fileName,
+            d.mime,
+            d.size,
+            CHUNK_SIZE,
+            chunkCount,
+            Date.now(),
+          )
+          .run()
+        return Response.json({ id, chunkSize: CHUNK_SIZE, chunkCount })
+      },
+    },
+  },
 })
